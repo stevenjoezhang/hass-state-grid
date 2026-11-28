@@ -184,6 +184,26 @@ def test_daily_reading_and_month_aggregation() -> None:
     assert readings[1].valley is None
 
 
+def test_month_valley_share_uses_daily_readings() -> None:
+    readings = tuple(
+        DailyReading.from_api(item)
+        for item in (
+            {"day": "20260801", "dayElePq": "10", "thisVPq": "4"},
+            {"day": "20260802", "dayElePq": "10", "thisVPq": "6"},
+        )
+    )
+    usage = AccountUsage(_account(), readings, None, as_of=date(2026, 8, 19))
+    assert usage.month_valley_share == 50.0
+
+    without_valley = AccountUsage(
+        _account(),
+        (DailyReading.from_api({"day": "20260801", "dayElePq": "10"}),),
+        None,
+        as_of=date(2026, 8, 19),
+    )
+    assert without_valley.month_valley_share is None
+
+
 def test_prepaid_balance_and_postpaid_amount_due_are_separate() -> None:
     prepaid = AccountBalance.from_api(
         {"consType": "1", "sumMoney": "86.50", "prepayBal": "0"}
