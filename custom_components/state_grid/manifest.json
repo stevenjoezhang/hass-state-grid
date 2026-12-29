@@ -1,6 +1,7 @@
 {
   "domain": "state_grid",
   "name": "国家电网",
+  "after_dependencies": ["recorder"],
   "codeowners": ["@stevenjoezhang"],
   "config_flow": true,
   "documentation": "https://github.com/stevenjoezhang/hass-state-grid",

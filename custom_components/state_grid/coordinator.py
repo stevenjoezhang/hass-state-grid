@@ -28,6 +28,7 @@ from .const import (
     DOMAIN,
 )
 from .models import AccountUsage
+from .statistics import async_import_usage
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -72,6 +73,15 @@ class StateGridDataCoordinator(DataUpdateCoordinator[dict[str, AccountUsage]]):
         succeeded = False
         try:
             result = await self.api.async_query_history(months=months)
+            if result and "recorder" in self.hass.config.components:
+                for usage in result.values():
+                    try:
+                        await async_import_usage(self.hass, self.api, usage, months)
+                    except StateGridAuthenticationError:
+                        raise
+                    except Exception:
+                        # A Recorder failure must not take live sensors offline.
+                        _LOGGER.exception("Failed to import daily energy statistics")
         except StateGridAuthenticationError as error:
             auth_error = _auth_error_message(error)
             raise ConfigEntryAuthFailed(auth_error) from error

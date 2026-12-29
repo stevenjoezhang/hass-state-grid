@@ -8,6 +8,7 @@ import pytest
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import UpdateFailed
 
+from custom_components.state_grid import coordinator as coordinator_module
 from custom_components.state_grid.api import (
     StateGridApiError,
     StateGridAuthenticationError,
@@ -129,3 +130,23 @@ def test_unchanged_success_does_not_write_entry() -> None:
     asyncio.run(coordinator._async_update_data())
 
     update_entry.assert_not_called()
+
+
+def test_statistics_failure_does_not_interrupt_other_accounts(monkeypatch):
+    coordinator, _, _ = _coordinator()
+    coordinator.hass.config = SimpleNamespace(components={"recorder"})
+    result = {"one": Mock(), "two": Mock()}
+    coordinator.api.async_query_history.return_value = result
+    import_usage = AsyncMock(side_effect=[RuntimeError("Recorder unavailable"), None])
+    monkeypatch.setattr(coordinator_module, "async_import_usage", import_usage)
+
+    assert asyncio.run(coordinator._async_update_data()) is result
+    assert import_usage.await_count == 2
+    import_usage.assert_awaited_with(
+        coordinator.hass, coordinator.api, result["two"], 2
+    )
+
+    coordinator.hass.config.components.clear()
+    import_usage.reset_mock()
+    assert asyncio.run(coordinator._async_update_data()) is result
+    import_usage.assert_not_awaited()
