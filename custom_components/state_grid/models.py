@@ -119,7 +119,6 @@ class PowerAccount:
     pro_no: str
     org_no: str
     elec_type: str
-    name: str
     address: str
     raw: dict[str, Any] = field(default_factory=dict, compare=False, repr=False)
 
@@ -148,12 +147,17 @@ class PowerAccount:
             pro_no=first("proNo", "provinceId"),
             org_no=first("orgNo"),
             elec_type=first("elecType", "constType"),
-            name=first(
-                "consName", "userName", "nickname", "loginAccount", default="用电户号"
-            ),
             address=first("elecAddr", "address", "consAddress"),
             raw=dict(value),
         )
+
+    @property
+    def account_suffix(self) -> str | None:
+        """Only use a visible account number, never an opaque identifier."""
+        number = self.cons_no_src.strip()
+        if re.fullmatch(r"[0-9*]*[0-9]{4}", number):
+            return number[-4:]
+        return None
 
     @property
     def masked_number(self) -> str:

@@ -240,6 +240,10 @@ class StateGridElectricitySensor(
         self.account_id = account_id
         self.entity_description = description
         self._attr_unique_id = f"{account_id}_{description.key}"
+        suffix = coordinator.data[account_id].account.account_suffix
+        prefix = f"{DOMAIN}_{suffix}" if suffix else DOMAIN
+        # HA uses this suggestion for new entities and reuses registered IDs.
+        self.entity_id = f"sensor.{prefix}_{description.key}"
 
     @property
     def usage(self) -> AccountUsage | None:
@@ -258,9 +262,10 @@ class StateGridElectricitySensor(
         if not self.usage:
             return None
         account = self.usage.account
+        suffix = account.account_suffix
         return DeviceInfo(
             identifiers={(DOMAIN, account.account_id)},
-            name=f"{account.name} {account.cons_no_src[-4:]}",
+            name=f"国家电网 {suffix}" if suffix else "国家电网",
             manufacturer="国家电网",
             model="国家电网",
             serial_number=account.cons_no_src,
@@ -272,7 +277,7 @@ class StateGridElectricitySensor(
             return None
         account = self.usage.account
         attributes: dict[str, Any] = {
-            "account_suffix": account.cons_no_src[-4:],
+            "account_suffix": account.account_suffix,
             "address": account.address,
         }
         if self.entity_description.key.startswith("latest_daily_"):

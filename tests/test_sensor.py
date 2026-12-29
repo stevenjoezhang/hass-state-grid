@@ -1,8 +1,38 @@
 """Tests for Home Assistant sensor metadata compatibility."""
 
+from types import SimpleNamespace
+
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 
-from custom_components.state_grid.sensor import REMOVED_SENSOR_KEYS, SENSORS
+from custom_components.state_grid.models import AccountUsage, PowerAccount
+from custom_components.state_grid.sensor import (
+    REMOVED_SENSOR_KEYS,
+    SENSORS,
+    StateGridElectricitySensor,
+)
+
+
+def test_sensor_names_exclude_private_account_fields() -> None:
+    description = next(item for item in SENSORS if item.key == "current_month_usage")
+    for account_id, number, name, prefix in (
+        ("one", "00001234", "国家电网 1234", "state_grid_1234"),
+        ("two", "****1234", "国家电网 1234", "state_grid_1234"),
+        ("three", "", "国家电网", "state_grid"),
+    ):
+        account = PowerAccount.from_api(
+            {
+                "id": account_id,
+                "consNo": "opaque:identifier:5678",
+                "consNo_dst": number,
+                "consName": "99:private:02:osg-uc:example:002",
+            }
+        )
+        usage = AccountUsage(account, (), None)
+        coordinator = SimpleNamespace(data={account_id: usage})
+        sensor = StateGridElectricitySensor(coordinator, account_id, description)
+        assert sensor.device_info["name"] == name
+        assert sensor.entity_id == f"sensor.{prefix}_current_month_usage"
+        assert sensor.unique_id == f"{account_id}_current_month_usage"
 
 
 def test_historical_daily_sensors_do_not_claim_live_statistics() -> None:
